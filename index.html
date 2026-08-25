@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>물 마시기 카운터</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#1A56DB">
+<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="하루 8잔">
+<style>
+  @font-face { font-family: 'SystemKR'; src: local('Apple SD Gothic Neo'); }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    background: oklch(97% 0.01 85);
+    font-family: 'SystemKR', -apple-system, 'Apple SD Gothic Neo', 'Pretendard', sans-serif;
+  }
+
+  @keyframes floatUp {
+    0% { transform: translate(-50%, 0) scale(1); opacity: 0; }
+    15% { opacity: 1; }
+    100% { transform: translate(-50%, -140px) scale(1.3); opacity: 0; }
+  }
+
+  @keyframes popIn {
+    0% { transform: scale(0.85); opacity: 0; }
+    100% { transform: scale(1); opacity: 1; }
+  }
+
+  @keyframes confettiFall {
+    0% { transform: translateY(-20px) rotate(0deg); opacity: 1; }
+    100% { transform: translateY(520px) rotate(360deg); opacity: 0; }
+  }
+
+  .app-wrap {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 32px 16px;
+  }
+
+  .phone {
+    position: relative;
+    width: 390px;
+    height: 844px;
+    background: oklch(99% 0.005 85);
+    border-radius: 40px;
+    box-shadow: 0 24px 60px -12px oklch(20% 0.02 250 / 0.2), 0 0 0 1px oklch(92% 0.01 85);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .status-spacer { height: 54px; flex-shrink: 0; }
+
+  .header {
+    padding: 0 28px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+
+  .header-label {
+    font-size: 14px;
+    font-weight: 600;
+    color: oklch(55% 0.02 250);
+    letter-spacing: 0.02em;
+  }
+
+  .header-count-row {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+  }
+
+  .header-count {
+    font-size: 76px;
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: -0.02em;
+    color: oklch(30% 0.02 250);
+    transition: color 0.2s ease;
+  }
+  .header-count.complete { color: var(--accent); }
+
+  .header-goal {
+    font-size: 28px;
+    font-weight: 700;
+    color: oklch(45% 0.02 250);
+  }
+
+  .streak-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 2px;
+    padding: 6px 12px;
+    background: oklch(95% 0.02 250);
+    border-radius: 100px;
+    width: fit-content;
+  }
+
+  .streak-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--accent);
+  }
+
+  .streak-text {
+    font-size: 13px;
+    font-weight: 600;
+    color: oklch(38% 0.03 250);
+  }
+
+  .reminder-banner {
+    margin: 16px 28px 0;
+    padding: 12px 14px;
+    background: oklch(96% 0.04 90);
+    border-radius: 14px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .reminder-text {
+    font-size: 13px;
+    font-weight: 500;
+    color: oklch(45% 0.06 90);
+    line-height: 1.4;
+  }
+
+  .glasses-area {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 8px 28px;
+  }
+
+  .glasses-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 18px;
+    width: 100%;
+    max-width: 320px;
+  }
+
+  .glass-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    position: relative;
+  }
+
+  .glass-label {
+    font-size: 11px;
+    font-weight: 600;
+    color: oklch(60% 0.02 250);
+  }
+
+  .history-wrap {
+    padding: 0 28px 4px;
+    flex-shrink: 0;
+  }
+
+  .history-title {
+    font-size: 12px;
+    font-weight: 700;
+    color: oklch(55% 0.02 250);
+    margin-bottom: 8px;
+  }
+
+  .history-strip {
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    padding-bottom: 4px;
+  }
+
+  .history-chip {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    padding: 7px 12px;
+    background: oklch(96% 0.015 250);
+    border-radius: 100px;
+  }
+
+  .history-chip span.time {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: oklch(38% 0.03 250);
+    white-space: nowrap;
+  }
+
+  .controls {
+    padding: 20px 28px 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    flex-shrink: 0;
+  }
+
+  .btn-primary {
+    border: none;
+    border-radius: 20px;
+    padding: 20px 0;
+    font-size: 19px;
+    font-weight: 800;
+    color: oklch(99% 0.005 250);
+    background: var(--accent);
+    cursor: pointer;
+    box-shadow: 0 10px 24px -8px var(--accent);
+    letter-spacing: -0.01em;
+    transition: transform 0.15s ease, background 0.2s ease;
+    font-family: inherit;
+  }
+  .btn-primary:active { transform: scale(0.97); }
+  .btn-primary.complete {
+    background: oklch(75% 0.02 250);
+    box-shadow: none;
+    cursor: default;
+  }
+  .btn-primary.complete:active { transform: none; }
+
+  .btn-clear {
+    border: none;
+    background: transparent;
+    padding: 14px 0 22px;
+    font-size: 14px;
+    font-weight: 600;
+    color: oklch(58% 0.02 250);
+    cursor: pointer;
+    font-family: inherit;
+  }
+
+  .toast {
+    position: absolute;
+    left: 50%;
+    top: 340px;
+    font-size: 26px;
+    font-weight: 800;
+    color: var(--accent);
+    animation: floatUp 0.9s ease-out forwards;
+    pointer-events: none;
+  }
+
+  .celebration {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(160deg, oklch(98% 0.008 85), oklch(95% 0.03 245));
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 40px;
+    text-align: center;
+    animation: popIn 0.35s ease-out;
+    overflow: hidden;
+  }
+
+  .confetti-piece {
+    position: absolute;
+    top: -20px;
+  }
+
+  .celebration-check {
+    width: 88px;
+    height: 88px;
+    border-radius: 50%;
+    background: var(--accent);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 24px;
+    box-shadow: 0 16px 32px -8px var(--accent);
+  }
+
+  .celebration-title {
+    font-size: 26px;
+    font-weight: 800;
+    color: oklch(30% 0.02 250);
+    margin-bottom: 8px;
+  }
+
+  .celebration-desc {
+    font-size: 15px;
+    font-weight: 500;
+    color: oklch(50% 0.02 250);
+    line-height: 1.5;
+    margin-bottom: 32px;
+  }
+
+  .btn-confirm {
+    border: none;
+    border-radius: 16px;
+    padding: 16px 44px;
+    font-size: 16px;
+    font-weight: 700;
+    color: oklch(99% 0.005 250);
+    background: var(--accent);
+    cursor: pointer;
+    font-family: inherit;
+  }
+</style>
+</head>
+<body>
+
+<div class="app-wrap">
+  <div class="phone" id="phone" style="--accent: oklch(78% 0.08 245);">
+
+    <div class="status-spacer"></div>
+
+    <div class="header">
+      <div class="header-label">오늘 마신 물 💧</div>
+      <div class="header-count-row">
+        <span class="header-count" id="countLabel">0</span>
+        <span class="header-goal" id="goalLabel">/ 8잔</span>
+      </div>
+      <div class="streak-badge" id="streakBadge" style="display:none;">
+        <div class="streak-dot"></div>
+        <span class="streak-text" id="streakText">🔥 3일 연속 목표 달성 중</span>
+      </div>
+    </div>
+
+    <div class="reminder-banner" id="reminderBanner" style="display:none;">
+      <span style="font-size:16px;">💧</span>
+      <span class="reminder-text">목 마르지 않아요? 물 한 잔 마셔볼까요? 🥤</span>
+    </div>
+
+    <div class="glasses-area">
+      <div class="glasses-grid" id="glassesGrid"></div>
+    </div>
+
+    <div class="history-wrap" id="historyWrap" style="display:none;">
+      <div class="history-title">오늘의 기록 🕒</div>
+      <div class="history-strip" id="historyStrip"></div>
+    </div>
+
+    <div class="controls">
+      <button class="btn-primary" id="drinkBtn">물 마시기 완료 +1잔</button>
+      <button class="btn-clear" id="clearBtn">오늘 기록 지우기</button>
+    </div>
+
+    <div id="toastLayer"></div>
+
+    <div class="celebration" id="celebration" style="display:none;">
+      <div id="confettiLayer"></div>
+      <div class="celebration-check">
+        <svg width="44" height="44" viewBox="0 0 24 24" fill="none">
+          <path d="M5 13l4 4L19 7" stroke="oklch(99% 0.005 250)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+      <div class="celebration-title">🎉 오늘 목표 달성!</div>
+      <div class="celebration-desc" id="celebrationDesc">8잔을 모두 마셨어요.<br/>잘하고 있어요, 오늘도 수고했어요!</div>
+      <button class="btn-confirm" id="confirmBtn">확인</button>
+    </div>
+
+  </div>
+</div>
+
+<script>
+(function () {
+  const GOAL = 8;
+  const ACCENT = 'oklch(78% 0.08 245)';
+  const SHOW_STREAK = true;
+  const SHOW_REMINDER = true;
+
+  const state = {
+    count: 0,
+    history: [],
+    streakDays: 3,
+    celebrated: false,
+  };
+
+  let toastTimer = null;
+
+  const countLabel = document.getElementById('countLabel');
+  const goalLabel = document.getElementById('goalLabel');
+  const streakBadge = document.getElementById('streakBadge');
+  const streakText = document.getElementById('streakText');
+  const reminderBanner = document.getElementById('reminderBanner');
+  const glassesGrid = document.getElementById('glassesGrid');
+  const historyWrap = document.getElementById('historyWrap');
+  const historyStrip = document.getElementById('historyStrip');
+  const drinkBtn = document.getElementById('drinkBtn');
+  const clearBtn = document.getElementById('clearBtn');
+  const toastLayer = document.getElementById('toastLayer');
+  const celebration = document.getElementById('celebration');
+  const celebrationDesc = document.getElementById('celebrationDesc');
+  const confettiLayer = document.getElementById('confettiLayer');
+  const confirmBtn = document.getElementById('confirmBtn');
+
+  function glassSvg(filled) {
+    const fillColor = filled ? ACCENT : 'oklch(98% 0.006 85)';
+    const strokeColor = filled ? ACCENT : 'oklch(82% 0.015 250)';
+    const shine = filled
+      ? '<path d="M11.5 22 H44.5" stroke="oklch(99% 0.005 250 / 0.6)" stroke-width="2"/>'
+      : '';
+    return '<svg width="56" height="70" viewBox="0 0 56 70">' +
+      '<path d="M8 4 H48 L42 62 Q41 66 37 66 H19 Q15 66 14 62 L8 4 Z" fill="' + fillColor + '" stroke="' + strokeColor + '" stroke-width="2.5"/>' +
+      shine +
+      '</svg>';
+  }
+
+  function buildConfetti() {
+    const colors = [ACCENT, 'oklch(78% 0.14 90)', 'oklch(75% 0.16 20)', 'oklch(80% 0.12 160)'];
+    let html = '';
+    for (let i = 0; i < 14; i++) {
+      const left = (i * 7.3) % 100;
+      const size = 6 + (i % 3) * 3;
+      const radius = i % 2 === 0 ? '2px' : '50%';
+      const color = colors[i % colors.length];
+      const duration = (1.6 + (i % 4) * 0.3).toFixed(2);
+      const delay = ((i % 5) * 0.15).toFixed(2);
+      html += '<div class="confetti-piece" style="left:' + left + '%; width:' + size + 'px; height:' + size + 'px; ' +
+        'border-radius:' + radius + '; background:' + color + '; ' +
+        'animation: confettiFall ' + duration + 's linear ' + delay + 's infinite;"></div>';
+    }
+    confettiLayer.innerHTML = html;
+  }
+
+  function render() {
+    const count = state.count;
+    const isComplete = count >= GOAL;
+
+    countLabel.textContent = count;
+    countLabel.classList.toggle('complete', isComplete);
+    goalLabel.textContent = '/ ' + GOAL + '잔';
+
+    const showStreak = SHOW_STREAK && state.streakDays > 0;
+    streakBadge.style.display = showStreak ? 'inline-flex' : 'none';
+    streakText.textContent = '🔥 ' + state.streakDays + '일 연속 목표 달성 중';
+
+    const showReminder = SHOW_REMINDER && count < GOAL && count > 0 && count < 3;
+    reminderBanner.style.display = showReminder ? 'flex' : 'none';
+
+    let glassesHtml = '';
+    for (let i = 0; i < GOAL; i++) {
+      const filled = i < count;
+      glassesHtml += '<div class="glass-item">' + glassSvg(filled) +
+        '<span class="glass-label">' + (i + 1) + '잔</span></div>';
+    }
+    glassesGrid.innerHTML = glassesHtml;
+
+    const showHistory = state.history.length > 0;
+    historyWrap.style.display = showHistory ? 'block' : 'none';
+    historyStrip.innerHTML = state.history.map(function (h) {
+      return '<div class="history-chip"><span>💧</span><span class="time">' + h.time + '</span></div>';
+    }).join('');
+
+    drinkBtn.classList.toggle('complete', isComplete);
+    drinkBtn.textContent = isComplete ? '오늘 목표 달성 완료' : '물 마시기 완료 +1잔';
+    drinkBtn.disabled = isComplete;
+
+    celebrationDesc.innerHTML = GOAL + '잔을 모두 마셨어요.<br/>잘하고 있어요, 오늘도 수고했어요!';
+  }
+
+  function showToast() {
+    clearTimeout(toastTimer);
+    toastLayer.innerHTML = '<div class="toast">+1잔</div>';
+    toastTimer = setTimeout(function () {
+      toastLayer.innerHTML = '';
+    }, 900);
+  }
+
+  function handleDrink() {
+    if (state.count >= GOAL) return;
+    state.count += 1;
+    const now = new Date();
+    const time = now.toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' });
+    state.history.push({ time: time });
+    showToast();
+    render();
+
+    if (state.count >= GOAL) {
+      setTimeout(function () {
+        buildConfetti();
+        celebration.style.display = 'flex';
+        state.celebrated = true;
+      }, 350);
+    }
+  }
+
+  function handleClear() {
+    clearTimeout(toastTimer);
+    state.count = 0;
+    state.history = [];
+    state.celebrated = false;
+    toastLayer.innerHTML = '';
+    celebration.style.display = 'none';
+    render();
+  }
+
+  function handleDismissCelebration() {
+    celebration.style.display = 'none';
+  }
+
+  drinkBtn.addEventListener('click', handleDrink);
+  clearBtn.addEventListener('click', handleClear);
+  confirmBtn.addEventListener('click', handleDismissCelebration);
+
+  render();
+})();
+</script>
+
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', function () {
+    navigator.serviceWorker.register('sw.js').catch(function (err) {
+      console.error('Service worker registration failed:', err);
+    });
+  });
+}
+</script>
+
+</body>
+</html>
